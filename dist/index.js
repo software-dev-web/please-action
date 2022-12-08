@@ -148,6 +148,7 @@ async function manifestInstance (github) {
   const versionFile = core.getInput('version-file') || undefined
   const extraFiles = core.getMultilineInput('extra-files') || undefined
   const pullRequestTitlePattern = core.getInput('pull-request-title-pattern') || undefined
+  const pullRequestHeader = core.getInput('pull-request-header') || undefined
   const draft = getOptionalBooleanInput('draft')
   const draftPullRequest = getOptionalBooleanInput('draft-pull-request')
   const changelogType = core.getInput('changelog-notes-type') || undefined
@@ -186,6 +187,7 @@ async function manifestInstance (github) {
       extraFiles,
       includeComponentInTag: monorepoTags,
       pullRequestTitlePattern,
+      pullRequestHeader,
       draftPullRequest,
       versioning,
       releaseAs,
@@ -24766,10 +24768,10 @@ module.exports = function (config) {
   })
 
   return Q.all([
-    readFile(__nccwpck_require__.ab + "template1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "header1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "commit1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "footer1.hbs", 'utf-8')
+    readFile(__nccwpck_require__.ab + "template.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "header.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "commit.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "footer.hbs", 'utf-8')
   ])
     .spread((template, header, commit, footer) => {
       const writerOpts = getWriterOpts(config)
@@ -24988,10 +24990,10 @@ function conventionalChangelogWriterInit (context, options) {
     includeDetails: false,
     ignoreReverted: true,
     doFlush: true,
-    mainTemplate: readFileSync(__nccwpck_require__.ab + "template.hbs", 'utf-8'),
-    headerPartial: readFileSync(__nccwpck_require__.ab + "header.hbs", 'utf-8'),
-    commitPartial: readFileSync(__nccwpck_require__.ab + "commit.hbs", 'utf-8'),
-    footerPartial: readFileSync(__nccwpck_require__.ab + "footer.hbs", 'utf-8')
+    mainTemplate: readFileSync(__nccwpck_require__.ab + "template1.hbs", 'utf-8'),
+    headerPartial: readFileSync(__nccwpck_require__.ab + "header1.hbs", 'utf-8'),
+    commitPartial: readFileSync(__nccwpck_require__.ab + "commit1.hbs", 'utf-8'),
+    footerPartial: readFileSync(__nccwpck_require__.ab + "footer1.hbs", 'utf-8')
   }, options)
 
   if ((!_.isFunction(options.transform) && _.isObject(options.transform)) || _.isUndefined(options.transform)) {
@@ -87137,7 +87139,9 @@ class Manifest {
                 this.logger.debug(`type: ${config.releaseType}`);
                 this.logger.debug(`targetBranch: ${this.targetBranch}`);
                 const strategy = strategiesByPath[path];
-                const release = await strategy.buildRelease(pullRequest);
+                const release = await strategy.buildRelease(pullRequest, {
+                    groupPullRequestTitlePattern: this.groupPullRequestTitlePattern,
+                });
                 if (release) {
                     releases.push({
                         ...release,
@@ -88186,9 +88190,10 @@ class LinkedVersions extends plugin_1.ManifestPlugin {
             }
             return collection;
         }, [[], []]);
+        this.logger.info(`found ${inScopeCandidates.length} linked-versions candidates`);
         // delegate to the merge plugin and add merged pull request
         if (inScopeCandidates.length > 0) {
-            const merge = new merge_1.Merge(this.github, this.targetBranch, this.repositoryConfig, `chore\${branch}: release ${this.groupName} libraries`);
+            const merge = new merge_1.Merge(this.github, this.targetBranch, this.repositoryConfig, `chore\${scope}: release ${this.groupName} libraries`);
             const merged = await merge.run(inScopeCandidates);
             outOfScopeCandidates.push(...merged);
         }
@@ -89731,7 +89736,8 @@ class BaseStrategy {
      * @param {PullRequest} mergedPullRequest The merged release pull request.
      * @returns {Release} The candidate release.
      */
-    async buildRelease(mergedPullRequest) {
+    async buildRelease(mergedPullRequest, options) {
+        var _a;
         if (this.skipGitHubRelease) {
             this.logger.info('Release skipped from strategy config');
             return;
@@ -89740,8 +89746,9 @@ class BaseStrategy {
             this.logger.error('Pull request should have been merged');
             return;
         }
+        const mergedTitlePattern = (_a = options === null || options === void 0 ? void 0 : options.groupPullRequestTitlePattern) !== null && _a !== void 0 ? _a : manifest_1.MANIFEST_PULL_REQUEST_TITLE_PATTERN;
         const pullRequestTitle = pull_request_title_1.PullRequestTitle.parse(mergedPullRequest.title, this.pullRequestTitlePattern, this.logger) ||
-            pull_request_title_1.PullRequestTitle.parse(mergedPullRequest.title, manifest_1.MANIFEST_PULL_REQUEST_TITLE_PATTERN, this.logger);
+            pull_request_title_1.PullRequestTitle.parse(mergedPullRequest.title, mergedTitlePattern, this.logger);
         if (!pullRequestTitle) {
             this.logger.error(`Bad pull request title: '${mergedPullRequest.title}'`);
             return;
@@ -92530,7 +92537,7 @@ class AppJson extends default_1.DefaultUpdater {
                 this.version.minor * 100 +
                 this.version.patch;
             logger.info(`updating Android version from ${parsed.expo.android.versionCode} to ${versionCode}`);
-            parsed.expo.android.versionCode = versionCode.toString();
+            parsed.expo.android.versionCode = versionCode;
         }
         return (0, json_stringify_1.jsonStringify)(parsed, content);
     }
@@ -94074,7 +94081,7 @@ class VersionRB extends default_1.DefaultUpdater {
      * @returns {string} The updated content
      */
     updateContent(content) {
-        return content.replace(/(["'])[0-9]+\.[0-9]+\.[0-9](-\w+)?["']/, `$1${this.version}$1`);
+        return content.replace(/(["'])[0-9]+\.[0-9]+\.[0-9]+(-\w+)?["']/, `$1${this.version}$1`);
     }
 }
 exports.VersionRB = VersionRB;
@@ -120753,7 +120760,7 @@ module.exports = {};
 /***/ ((module) => {
 
 "use strict";
-module.exports = {"i8":"14.17.2"};
+module.exports = {"i8":"14.17.5"};
 
 /***/ }),
 
