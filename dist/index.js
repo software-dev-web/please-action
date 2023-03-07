@@ -88362,7 +88362,7 @@ class Manifest {
             const resultReleases = [];
             for (const pullNumber in releasesByPullRequest) {
                 const releases = await this.createReleasesForPullRequest(releasesByPullRequest[pullNumber], pullRequestsByNumber[pullNumber]);
-                resultReleases.concat(releases);
+                resultReleases.push(...releases);
             }
             return resultReleases;
         }
@@ -119567,7 +119567,7 @@ module.exports = {};
 /***/ ((module) => {
 
 "use strict";
-module.exports = {"i8":"15.8.0"};
+module.exports = {"i8":"15.8.1"};
 
 /***/ }),
 
