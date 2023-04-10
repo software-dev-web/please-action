@@ -88900,7 +88900,7 @@ class CargoWorkspace extends workspace_1.WorkspacePlugin {
         }
         const allCrates = [];
         const candidatesByPackage = {};
-        const members = (await Promise.all(cargoManifest.workspace.members.map(member => this.github.findFilesByGlob(member)))).flat();
+        const members = (await Promise.all(cargoManifest.workspace.members.map(member => this.github.findFilesByGlobAndRef(member, this.targetBranch)))).flat();
         members.push(manifest_1.ROOT_PROJECT_PATH);
         for (const path of members) {
             const manifestPath = (0, workspace_1.addPath)(path, 'Cargo.toml');
@@ -119575,7 +119575,7 @@ module.exports = {};
 /***/ ((module) => {
 
 "use strict";
-module.exports = {"i8":"15.9.1"};
+module.exports = {"i8":"15.9.2"};
 
 /***/ }),
 
