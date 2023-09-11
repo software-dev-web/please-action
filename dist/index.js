@@ -25192,10 +25192,10 @@ module.exports = async (config) => {
     commit,
     footer
   ] = await Promise.all([
-    readFile(__nccwpck_require__.ab + "template1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "header1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "commit1.hbs", 'utf-8'),
-    readFile(__nccwpck_require__.ab + "footer1.hbs", 'utf-8')
+    readFile(__nccwpck_require__.ab + "template.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "header.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "commit.hbs", 'utf-8'),
+    readFile(__nccwpck_require__.ab + "footer.hbs", 'utf-8')
   ])
   const writerOpts = getWriterOpts(config)
 
@@ -25409,10 +25409,10 @@ function conventionalChangelogWriterInit (context, options) {
     includeDetails: false,
     ignoreReverted: true,
     doFlush: true,
-    mainTemplate: readFileSync(__nccwpck_require__.ab + "template.hbs", 'utf-8'),
-    headerPartial: readFileSync(__nccwpck_require__.ab + "header.hbs", 'utf-8'),
-    commitPartial: readFileSync(__nccwpck_require__.ab + "commit.hbs", 'utf-8'),
-    footerPartial: readFileSync(__nccwpck_require__.ab + "footer.hbs", 'utf-8'),
+    mainTemplate: readFileSync(__nccwpck_require__.ab + "template1.hbs", 'utf-8'),
+    headerPartial: readFileSync(__nccwpck_require__.ab + "header1.hbs", 'utf-8'),
+    commitPartial: readFileSync(__nccwpck_require__.ab + "commit1.hbs", 'utf-8'),
+    footerPartial: readFileSync(__nccwpck_require__.ab + "footer1.hbs", 'utf-8'),
     ...options
   }
 
@@ -76972,6 +76972,7 @@ const changelog_1 = __nccwpck_require__(3325);
 // Terraform specific.
 const readme_1 = __nccwpck_require__(4996);
 const module_version_1 = __nccwpck_require__(19696);
+const metadata_version_1 = __nccwpck_require__(54957);
 const base_1 = __nccwpck_require__(95081);
 const version_1 = __nccwpck_require__(17348);
 class TerraformModule extends base_1.BaseStrategy {
@@ -77016,6 +77017,17 @@ class TerraformModule extends base_1.BaseStrategy {
                 path: this.addPath(path),
                 createIfMissing: false,
                 updater: new module_version_1.ModuleVersion({
+                    version,
+                }),
+            });
+        });
+        // Update metadata.yaml to current candidate version.
+        const metadataFiles = await this.github.findFilesByFilenameAndRef('metadata.yaml', this.targetBranch, this.path);
+        metadataFiles.forEach(path => {
+            updates.push({
+                path: this.addPath(path),
+                createIfMissing: false,
+                updater: new metadata_version_1.MetadataVersion({
                     version,
                 }),
             });
@@ -79520,6 +79532,50 @@ class SfdxProjectJson extends default_1.DefaultUpdater {
 }
 exports.SfdxProjectJson = SfdxProjectJson;
 //# sourceMappingURL=sfdx-project-json.js.map
+
+/***/ }),
+
+/***/ 54957:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+// Copyright 2023 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.MetadataVersion = void 0;
+const logger_1 = __nccwpck_require__(68809);
+const default_1 = __nccwpck_require__(69995);
+/**
+ * Updates a Terraform metadata.yaml or metadata.display.yaml file(s).
+ */
+class MetadataVersion extends default_1.DefaultUpdater {
+    /**
+     * Given initial file contents, return updated contents.
+     * @param {string} content The initial content
+     * @returns {string} The updated content
+     */
+    updateContent(content, logger = logger_1.logger) {
+        const oldVersion = content.match(/version: [0-9]+\.[0-9]+\.[0-9]+(-\w+)?/);
+        if (oldVersion) {
+            logger.info(`updating from ${oldVersion} to v${this.version}`);
+        }
+        return content.replace(/version: [0-9]+\.[0-9]+\.[0-9]+(-\w+)?/g, `version: ${this.version}`);
+    }
+}
+exports.MetadataVersion = MetadataVersion;
+//# sourceMappingURL=metadata-version.js.map
 
 /***/ }),
 
@@ -109795,7 +109851,7 @@ module.exports = {};
 /***/ ((module) => {
 
 "use strict";
-module.exports = {"i8":"15.12.0"};
+module.exports = {"i8":"15.13.0"};
 
 /***/ }),
 
