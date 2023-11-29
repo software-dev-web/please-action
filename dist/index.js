@@ -1,285 +1,6 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
-/***/ 32932:
-/***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
-
-const core = __nccwpck_require__(42186)
-const { GitHub } = __nccwpck_require__(19746)
-const { Manifest } = __nccwpck_require__(31999)
-
-const CONFIG_FILE = 'release-please-config.json'
-const MANIFEST_FILE = '.release-please-manifest.json'
-const MANIFEST_COMMANDS = ['manifest', 'manifest-pr']
-const GITHUB_RELEASE_COMMAND = 'github-release'
-const GITHUB_RELEASE_PR_COMMAND = 'release-pr'
-const GITHUB_API_URL = 'https://api.github.com'
-const GITHUB_GRAPHQL_URL = 'https://api.github.com'
-
-const signoff = core.getInput('signoff') || undefined
-
-function getGitHubInput () {
-  return {
-    fork: getOptionalBooleanInput('fork'),
-    defaultBranch: core.getInput('default-branch') || undefined,
-    repoUrl: core.getInput('repo-url') || process.env.GITHUB_REPOSITORY,
-    apiUrl: core.getInput('github-api-url') || GITHUB_API_URL,
-    graphqlUrl: (core.getInput('github-graphql-url') || '').replace(/\/graphql$/, '') || GITHUB_GRAPHQL_URL,
-    token: core.getInput('token', { required: true }),
-    proxyServer: core.getInput('proxy-server') || undefined
-  }
-}
-
-function getOptionalBooleanInput (name) {
-  if (core.getInput(name) === '') {
-    return undefined
-  }
-  return core.getBooleanInput(name)
-}
-
-function getOptionalMultilineInput (name) {
-  if (core.getInput(name) === '') {
-    return undefined
-  }
-  return core.getMultilineInput(name)
-}
-
-function getManifestInput () {
-  return {
-    configFile: core.getInput('config-file') || CONFIG_FILE,
-    manifestFile: core.getInput('manifest-file') || MANIFEST_FILE,
-    signoff
-  }
-}
-
-async function runManifest (command) {
-  // Create the Manifest and GitHub instance from
-  // argument provided to GitHub action:
-  const { fork } = getGitHubInput()
-  const manifestOpts = getManifestInput()
-  const github = await getGitHubInstance()
-  let manifest = await Manifest.fromManifest(
-    github,
-    github.repository.defaultBranch,
-    manifestOpts.configFile,
-    manifestOpts.manifestFile,
-    {
-      signoff,
-      fork
-    }
-  )
-  if (command !== 'manifest-pr') {
-    outputReleases(await manifest.createReleases())
-    manifest = await Manifest.fromManifest(
-      github,
-      github.repository.defaultBranch,
-      manifestOpts.configFile,
-      manifestOpts.manifestFile,
-      {
-        signoff,
-        fork
-      }
-    )
-  }
-  // Create or update release PRs:
-  outputPRs(await manifest.createPullRequests())
-}
-
-async function main () {
-  const command = core.getInput('command') || undefined
-  if (MANIFEST_COMMANDS.includes(command)) {
-    return await runManifest(command)
-  }
-  const github = await getGitHubInstance()
-
-  // First we check for any merged release PRs (PRs merged with the label
-  // "autorelease: pending"):
-  if (!command || command === GITHUB_RELEASE_COMMAND) {
-    const manifest = await manifestInstance(github)
-    outputReleases(await manifest.createReleases())
-  }
-
-  // Next we check for PRs merged since the last release, and groom the
-  // release PR:
-  if (!command || command === GITHUB_RELEASE_PR_COMMAND) {
-    const manifest = await manifestInstance(github)
-    outputPRs(await manifest.createPullRequests())
-  }
-}
-
-const releasePlease = {
-  main
-}
-
-function getGitHubInstance () {
-  const { token, defaultBranch, apiUrl, graphqlUrl, repoUrl, proxyServer } = getGitHubInput()
-  const [owner, repo] = repoUrl.split('/')
-
-  let proxy
-  if (proxyServer) {
-    const [host, port] = proxyServer.split(':')
-    proxy = { host, port }
-  }
-  const githubCreateOpts = {
-    proxy,
-    owner,
-    repo,
-    apiUrl,
-    graphqlUrl,
-    token
-  }
-  if (defaultBranch) githubCreateOpts.defaultBranch = defaultBranch
-  return GitHub.create(githubCreateOpts)
-}
-
-async function manifestInstance (github) {
-  const { fork } = getGitHubInput()
-  const bumpMinorPreMajor = getOptionalBooleanInput('bump-minor-pre-major')
-  const bumpPatchForMinorPreMajor = getOptionalBooleanInput('bump-patch-for-minor-pre-major')
-  const monorepoTags = getOptionalBooleanInput('monorepo-tags')
-  const packageName = core.getInput('package-name') || undefined
-  const path = core.getInput('path') || undefined
-  const releaseType = core.getInput('release-type', { required: true })
-  const changelogPath = core.getInput('changelog-path') || undefined
-  const changelogHost = core.getInput('changelog-host') || undefined
-  const changelogTypes = core.getInput('changelog-types') || undefined
-  const changelogSections = changelogTypes && JSON.parse(changelogTypes)
-  const versionFile = core.getInput('version-file') || undefined
-  const extraFiles = core.getMultilineInput('extra-files') || undefined
-  const pullRequestTitlePattern = core.getInput('pull-request-title-pattern') || undefined
-  const pullRequestHeader = core.getInput('pull-request-header') || undefined
-  const draft = getOptionalBooleanInput('draft')
-  const draftPullRequest = getOptionalBooleanInput('draft-pull-request')
-  const changelogType = core.getInput('changelog-notes-type') || undefined
-  const versioning = core.getInput('versioning-strategy') || undefined
-  const releaseAs = core.getInput('release-as') || undefined
-  const skipGithubRelease = getOptionalBooleanInput('skip-github-release')
-  const prerelease = getOptionalBooleanInput('prerelease')
-  const component = core.getInput('component') || undefined
-  const includeVInTag = getOptionalBooleanInput('include-v-in-tag')
-  const tagSeparator = core.getInput('tag-separator') || undefined
-  const snapshotLabels = getOptionalMultilineInput('snapshot-labels')
-  const bootstrapSha = core.getInput('bootstrap-sha') || undefined
-  const lastReleaseSha = core.getInput('last-release-sha') || undefined
-  const alwaysLinkLocal = getOptionalBooleanInput('always-link-local')
-  const separatePullRequests = getOptionalBooleanInput('separate-pull-requests')
-  const plugins = core.getMultilineInput('plugins') || undefined
-  const labels = core.getInput('labels') ? core.getMultilineInput('labels') : undefined
-  const releaseLabels = getOptionalMultilineInput('release-labels')
-  const skipLabeling = getOptionalBooleanInput('skip-labeling')
-  const sequentialCalls = getOptionalBooleanInput('sequential-calls')
-  const groupPullRequestTitlePattern = core.getInput('group-pull-request-title-pattern') || undefined
-  const releaseSearchDepth = core.getInput('release-search-depth') || undefined
-  const commitSearchDepth = core.getInput('commit-search-depth') || undefined
-  return await Manifest.fromConfig(
-    github,
-    github.repository.defaultBranch,
-    {
-      bumpMinorPreMajor,
-      bumpPatchForMinorPreMajor,
-      packageName,
-      releaseType,
-      changelogPath,
-      changelogHost,
-      changelogSections,
-      versionFile,
-      extraFiles,
-      includeComponentInTag: monorepoTags,
-      pullRequestTitlePattern,
-      pullRequestHeader,
-      draftPullRequest,
-      versioning,
-      releaseAs,
-      skipGithubRelease,
-      draft,
-      prerelease,
-      component,
-      includeVInTag,
-      tagSeparator,
-      changelogType,
-      snapshotLabels
-    },
-    {
-      draft,
-      signoff,
-      fork,
-      draftPullRequest,
-      bootstrapSha,
-      lastReleaseSha,
-      alwaysLinkLocal,
-      separatePullRequests,
-      plugins,
-      labels,
-      releaseLabels,
-      snapshotLabels,
-      skipLabeling,
-      sequentialCalls,
-      prerelease,
-      groupPullRequestTitlePattern,
-      releaseSearchDepth,
-      commitSearchDepth
-    },
-    path
-  )
-}
-
-function outputReleases (releases) {
-  releases = releases.filter(release => release !== undefined)
-  const pathsReleased = []
-  if (releases.length) {
-    core.setOutput('releases_created', true)
-    for (const release of releases) {
-      const path = release.path || '.'
-      if (path) {
-        pathsReleased.push(path)
-        // If the special root release is set (representing project root)
-        // and this is explicitly a manifest release, set the release_created boolean.
-        if (path === '.') {
-          core.setOutput('release_created', true)
-        } else {
-          core.setOutput(`${path}--release_created`, true)
-        }
-      }
-      for (let [key, val] of Object.entries(release)) {
-        // Historically tagName was output as tag_name, keep this
-        // consistent to avoid breaking change:
-        if (key === 'tagName') key = 'tag_name'
-        if (key === 'uploadUrl') key = 'upload_url'
-        if (key === 'notes') key = 'body'
-        if (key === 'url') key = 'html_url'
-        if (path === '.') {
-          core.setOutput(key, val)
-        } else {
-          core.setOutput(`${path}--${key}`, val)
-        }
-      }
-    }
-  }
-  // Paths of all releases that were created, so that they can be passed
-  // to matrix in next step:
-  core.setOutput('paths_released', JSON.stringify(pathsReleased))
-}
-
-function outputPRs (prs) {
-  prs = prs.filter(pr => pr !== undefined)
-  if (prs.length) {
-    core.setOutput('pr', prs[0])
-    core.setOutput('prs', JSON.stringify(prs))
-  }
-}
-
-/* c8 ignore next 4 */
-if (require.main === require.cache[eval('__filename')]) {
-  main().catch(err => {
-    core.setFailed(`release-please failed: ${err.message}`)
-  })
-} else {
-  module.exports = releasePlease
-}
-
-
-/***/ }),
-
 /***/ 87351:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -71378,6 +71099,51 @@ exports.sleepInMs = sleepInMs;
 
 /***/ }),
 
+/***/ 24363:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+// Copyright 2021 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.manifestSchema = exports.configSchema = exports.GitHub = exports.setLogger = exports.registerVersioningStrategy = exports.getVersioningStrategyTypes = exports.registerPlugin = exports.getPluginTypes = exports.registerChangelogNotes = exports.getChangelogTypes = exports.registerReleaseType = exports.getReleaserTypes = exports.Manifest = exports.Errors = void 0;
+exports.Errors = __nccwpck_require__(93637);
+var manifest_1 = __nccwpck_require__(31999);
+Object.defineProperty(exports, "Manifest", ({ enumerable: true, get: function () { return manifest_1.Manifest; } }));
+var factory_1 = __nccwpck_require__(75695);
+Object.defineProperty(exports, "getReleaserTypes", ({ enumerable: true, get: function () { return factory_1.getReleaserTypes; } }));
+Object.defineProperty(exports, "registerReleaseType", ({ enumerable: true, get: function () { return factory_1.registerReleaseType; } }));
+var changelog_notes_factory_1 = __nccwpck_require__(3095);
+Object.defineProperty(exports, "getChangelogTypes", ({ enumerable: true, get: function () { return changelog_notes_factory_1.getChangelogTypes; } }));
+Object.defineProperty(exports, "registerChangelogNotes", ({ enumerable: true, get: function () { return changelog_notes_factory_1.registerChangelogNotes; } }));
+var plugin_factory_1 = __nccwpck_require__(56259);
+Object.defineProperty(exports, "getPluginTypes", ({ enumerable: true, get: function () { return plugin_factory_1.getPluginTypes; } }));
+Object.defineProperty(exports, "registerPlugin", ({ enumerable: true, get: function () { return plugin_factory_1.registerPlugin; } }));
+var versioning_strategy_factory_1 = __nccwpck_require__(11833);
+Object.defineProperty(exports, "getVersioningStrategyTypes", ({ enumerable: true, get: function () { return versioning_strategy_factory_1.getVersioningStrategyTypes; } }));
+Object.defineProperty(exports, "registerVersioningStrategy", ({ enumerable: true, get: function () { return versioning_strategy_factory_1.registerVersioningStrategy; } }));
+var logger_1 = __nccwpck_require__(68809);
+Object.defineProperty(exports, "setLogger", ({ enumerable: true, get: function () { return logger_1.setLogger; } }));
+var github_1 = __nccwpck_require__(19746);
+Object.defineProperty(exports, "GitHub", ({ enumerable: true, get: function () { return github_1.GitHub; } }));
+exports.configSchema = __nccwpck_require__(38623);
+exports.manifestSchema = __nccwpck_require__(45314);
+//# sourceMappingURL=index.js.map
+
+/***/ }),
+
 /***/ 31999:
 /***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
 
@@ -110909,6 +110675,22 @@ module.exports = {"i8":"15.13.0"};
 
 /***/ }),
 
+/***/ 38623:
+/***/ ((module) => {
+
+"use strict";
+module.exports = JSON.parse('{"$schema":"http://json-schema.org/draft-07/schema#","title":"release-please manifest config schema","description":"Schema for defining manifest config file","type":"object","additionalProperties":false,"definitions":{"ReleaserConfigOptions":{"type":"object","properties":{"release-type":{"description":"The strategy to use for this component.","type":"string"},"bump-minor-pre-major":{"description":"Breaking changes only bump semver minor if version < 1.0.0","type":"boolean"},"bump-patch-for-minor-pre-major":{"description":"Feature changes only bump semver patch if version < 1.0.0","type":"boolean"},"versioning":{"description":"Versioning strategy. Defaults to `default`","type":"string"},"changelog-sections":{"description":"Override the Changelog configuration sections","type":"array","items":{"type":"object","properties":{"type":{"description":"Semantic commit type (e.g. `feat`, `chore`)","type":"string"},"section":{"description":"Changelog section title","type":"string"},"hidden":{"description":"Skip displaying this type of commit. Defaults to `false`.","type":"boolean"}},"required":["type","section"]}},"release-as":{"description":"[DEPRECATED] Override the next version of this package. Consider using a `Release-As` commit instead.","type":"string"},"skip-github-release":{"description":"Skip tagging GitHub releases for this package. Release-Please still requires releases to be tagged, so this option should only be used if you have existing infrastructure to tag these releases.Defaults to `false`.","type":"boolean"},"draft":{"description":"Create the GitHub release in draft mode. Defaults to `false`.","type":"boolean"},"prerelease":{"description":"Create the GitHub release as prerelease. Defaults to `false`.","type":"boolean"},"draft-pull-request":{"description":"Open the release pull request in draft mode. Defaults to `false`.","type":"boolean"},"extra-label":{"description":"Comma-separated list of labels to add to a newly opened pull request","type":"string"},"include-component-in-tag":{"description":"When tagging a release, include the component name as part of the tag. Defaults to `true`.","type":"boolean"},"include-v-in-tag":{"description":"When tagging a release, include `v` in the tag. Defaults to `false`.","type":"boolean"},"changelog-type":{"description":"The type of changelog to use. Defaults to `default`.","type":"string","enum":["default","github"]},"changelog-host":{"description":"Generate changelog links to this GitHub host. Useful for running against GitHub Enterprise.","type":"string"},"changelog-path":{"description":"Path to the file that tracks release note changes. Defaults to `CHANGELOG.md`.","type":"string"},"pull-request-title-pattern":{"description":"Customize the release pull request title.","type":"string"},"pull-request-header":{"description":"Customize the release pull request header.","type":"string"},"separate-pull-requests":{"description":"Open a separate release pull request for each component. Defaults to `false`.","type":"boolean"},"tag-separator":{"description":"Customize the separator between the component and version in the GitHub tag.","type":"string"},"extra-files":{"description":"Specify extra generic files to replace versions.","type":"array","items":{"anyOf":[{"description":"The path to the file. The `Generic` updater uses annotations to replace versions.","type":"string"},{"description":"An extra JSON, YAML, or TOML file with a targeted update via jsonpath.","type":"object","properties":{"type":{"description":"The file format type.","enum":["json","toml","yaml"]},"path":{"description":"The path to the file.","type":"string"},"glob":{"description":"Whether to treat the path as a glob. Defaults to `false`.","type":"boolean"},"jsonpath":{"description":"The jsonpath to the version entry in the file.","type":"string"}},"required":["type","path","jsonpath"]},{"description":"An extra XML file with a targeted update via xpath.","type":"object","properties":{"type":{"description":"The file format type.","enum":["xml"]},"path":{"description":"The path to the file.","type":"string"},"glob":{"description":"Whether to treat the path as a glob. Defaults to `false`.","type":"boolean"},"xpath":{"description":"The xpath to the version entry in the file.","type":"string"}},"required":["type","path","xpath"]},{"description":"An extra pom.xml file.","type":"object","properties":{"type":{"description":"The file format type.","enum":["pom"]},"path":{"description":"The path to the file.","type":"string"},"glob":{"description":"Whether to treat the path as a glob. Defaults to `false`.","type":"boolean"}},"required":["type","path"]}]}},"exclude-paths":{"description":"Path of commits to be excluded from parsing. If all files from commit belong to one of the paths it will be skipped","type":"array","items":{"type":"string"}},"version-file":{"description":"Path to the specialize version file. Used by `ruby` and `simple` strategies.","type":"string"},"snapshot-label":{"description":"Label to add to snapshot pull request. Used by `java` strategies.","type":"string"},"skip-snapshot":{"description":"If set, do not propose snapshot pull requests. Used by `java` strategies.","type":"boolean"},"initial-version":{"description":"Releases the initial library with a specified version","type":"string"}}}},"allOf":[{"$ref":"#/definitions/ReleaserConfigOptions"},{"properties":{"$schema":{"description":"Path to the release-please manifest config schema","type":"string","format":"uri-reference"},"packages":{"description":"Per-path component configuration.","type":"object","additionalProperties":{"$ref":"#/definitions/ReleaserConfigOptions"}},"bootstrap-sha":{"description":"For the initial release of a library, only consider as far back as this commit SHA. This is an uncommon use case and should generally be avoided.","type":"string"},"last-release-sha":{"description":"For any release, only consider as far back as this commit SHA. This is an uncommon use case and should generally be avoided.","type":"string"},"always-link-local":{"description":"When using the `node-workspace` plugin, force all local dependencies to be linked.","type":"boolean"},"plugins":{"description":"Plugins to apply to pull requests. Plugins can be added to perform extra release processing that cannot be achieved by an individual release strategy.","type":"array","items":{"anyOf":[{"description":"The plugin name for plugins that do not require other options.","type":"string"},{"description":"Configuration for the `linked-versions` plugin.","type":"object","properties":{"type":{"description":"The name of the plugin.","type":"string","enum":["linked-versions"]},"groupName":{"description":"The name of the group of components.","type":"string"},"components":{"description":"List of component names that are part of this group.","type":"array","items":{"type":"string"}},"merge":{"description":"Whether to merge in-scope pull requests into a combined release pull request. Defaults to `true`.","type":"boolean"},"specialWords":{"description":"Words that sentence casing logic will not be applied to","type":"array","items":{"type":"string"}}},"required":["type","groupName","components"]},{"description":"Configuration for various `workspace` plugins.","type":"object","properties":{"type":{"description":"The name of the plugin.","type":"string","enum":["cargo-workspace","maven-workspace","node-workspace"]},"updateAllPackages":{"description":"Whether to force updating all packages regardless of the dependency tree. Defaults to `false`.","type":"boolean"},"merge":{"description":"Whether to merge in-scope pull requests into a combined release pull request. Defaults to `true`.","type":"boolean"},"considerAllArtifacts":{"description":"Whether to analyze all packages in the workspace for cross-component version bumping. This currently only works for the maven-workspace plugin. Defaults to `true`.","type":"boolean"}}},{"description":"Configuration for various `group-priority` plugin","type":"object","properties":{"type":{"description":"The name of the plugin.","type":"string","enum":["group-priority"]},"groups":{"description":"Group names ordered with highest priority first.","type":"array","items":{"type":"string"}}}},{"description":"Other plugins","type":"object","properties":{"type":{"description":"The name of the plugin.","type":"string"}}}]}},"group-pull-request-title-pattern":{"description":"When grouping multiple release pull requests use this pattern for the title.","type":"string"},"release-search-depth":{"description":"When considering previously releases, only look this deep.","type":"number"},"commit-search-depth":{"description":"When considering commit history, only look this many commits deep.","type":"number"},"sequential-calls":{"description":"Whether to open pull requests/releases sequentially rather than concurrently. If you have many components, you may want to set this to avoid secondary rate limits.","type":"boolean"},"label":{"description":"Comma-separated list of labels to add to newly opened pull request. These are used to identify release pull requests.","type":"string"},"release-label":{"description":"Comma-separated list of labels to add to a pull request that has been released/tagged","type":"string"}},"required":["packages"]}],"properties":{"$schema":true,"packages":true,"bootstrap-sha":true,"last-release-sha":true,"always-link-local":true,"plugins":true,"group-pull-request-title-pattern":true,"release-search-depth":true,"commit-search-depth":true,"sequential-calls":true,"release-type":true,"bump-minor-pre-major":true,"bump-patch-for-minor-pre-major":true,"versioning":true,"changelog-sections":true,"release-as":true,"skip-github-release":true,"draft":true,"prerelease":true,"draft-pull-request":true,"label":true,"release-label":true,"extra-label":true,"include-component-in-tag":true,"include-v-in-tag":true,"changelog-type":true,"changelog-host":true,"changelog-path":true,"pull-request-title-pattern":true,"pull-request-header":true,"separate-pull-requests":true,"tag-separator":true,"extra-files":true,"version-file":true,"snapshot-label":true,"initial-version":true,"exclude-paths":true}}');
+
+/***/ }),
+
+/***/ 45314:
+/***/ ((module) => {
+
+"use strict";
+module.exports = JSON.parse('{"$schema":"http://json-schema.org/draft-07/schema#","title":"release-please manifest config versions","description":"Schema for defining manifest versions file","type":"object","additionalProperties":{"type":"string"}}');
+
+/***/ }),
+
 /***/ 72020:
 /***/ ((module) => {
 
@@ -110967,12 +110749,155 @@ module.exports = JSON.parse('[[[0,44],"disallowed_STD3_valid"],[[45,46],"valid"]
 /******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
 /******/ 	
 /************************************************************************/
-/******/ 	
-/******/ 	// startup
-/******/ 	// Load entry module and return exports
-/******/ 	// This entry module is referenced by other modules so it can't be inlined
-/******/ 	var __webpack_exports__ = __nccwpck_require__(32932);
-/******/ 	module.exports = __webpack_exports__;
-/******/ 	
+var __webpack_exports__ = {};
+// This entry need to be wrapped in an IIFE because it need to be in strict mode.
+(() => {
+"use strict";
+var exports = __webpack_exports__;
+
+// Copyright 2023 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.main = void 0;
+const core = __nccwpck_require__(42186);
+const release_please_1 = __nccwpck_require__(24363);
+const DEFAULT_CONFIG_FILE = 'release-please-config.json';
+const DEFAULT_MANIFEST_FILE = '.release-please-manifest.json';
+const DEFAULT_GITHUB_API_URL = 'https://api.github.com';
+const DEFAULT_GITHUB_GRAPHQL_URL = 'https://api.github.com';
+function parseInputs() {
+    const inputs = {
+        token: core.getInput('token', { required: true }),
+        releaseType: getOptionalInput('release-type'),
+        repoUrl: core.getInput('repo-url') || process.env.GITHUB_REPOSITORY || '',
+        targetBranch: getOptionalInput('target-branch'),
+        configFile: core.getInput('config-file') || DEFAULT_CONFIG_FILE,
+        manifestFile: core.getInput('manifest-file') || DEFAULT_MANIFEST_FILE,
+        githubApiUrl: core.getInput('github-api-url') || DEFAULT_GITHUB_API_URL,
+        githubGraphqlUrl: (core.getInput('github-graphql-url') || '').replace(/\/graphql$/, '') ||
+            DEFAULT_GITHUB_GRAPHQL_URL,
+        proxyServer: getOptionalInput('proxy-server'),
+        skipGitHubRelease: getOptionalBooleanInput('skip-github-release'),
+        skipGitHubPullRequest: getOptionalBooleanInput('skip-github-pull-request'),
+    };
+    return inputs;
+}
+function getOptionalInput(name) {
+    return core.getInput(name) || undefined;
+}
+function getOptionalBooleanInput(name) {
+    const val = core.getInput(name);
+    if (val === '' || val === undefined) {
+        return undefined;
+    }
+    return core.getBooleanInput(name);
+}
+function loadOrBuildManifest(github, inputs) {
+    if (inputs.releaseType) {
+        return release_please_1.Manifest.fromConfig(github, github.repository.defaultBranch, {
+            releaseType: inputs.releaseType,
+        }, undefined, inputs.path);
+    }
+    return release_please_1.Manifest.fromManifest(github, github.repository.defaultBranch, inputs.configFile, inputs.manifestFile);
+}
+async function main() {
+    const inputs = parseInputs();
+    const github = await getGitHubInstance(inputs);
+    if (!inputs.skipGitHubRelease) {
+        const manifest = await loadOrBuildManifest(github, inputs);
+        outputReleases(await manifest.createReleases());
+    }
+    if (!inputs.skipGitHubPullRequest) {
+        const manifest = await loadOrBuildManifest(github, inputs);
+        outputPRs(await manifest.createPullRequests());
+    }
+}
+exports.main = main;
+function getGitHubInstance(inputs) {
+    const [owner, repo] = inputs.repoUrl.split('/');
+    let proxy = undefined;
+    if (inputs.proxyServer) {
+        const [host, port] = inputs.proxyServer.split(':');
+        proxy = {
+            host,
+            port: parseInt(port),
+        };
+    }
+    const githubCreateOpts = {
+        proxy,
+        owner,
+        repo,
+        apiUrl: inputs.githubApiUrl,
+        graphqlUrl: inputs.githubGraphqlUrl,
+        token: inputs.token,
+        defaultBranch: inputs.targetBranch,
+    };
+    return release_please_1.GitHub.create(githubCreateOpts);
+}
+function setPathOutput(path, key, value) {
+    if (path === '.') {
+        core.setOutput(key, value);
+    }
+    else {
+        core.setOutput(`${path}--${key}`, value);
+    }
+}
+function outputReleases(releases) {
+    releases = releases.filter(release => release !== undefined);
+    const pathsReleased = [];
+    if (releases.length) {
+        core.setOutput('releases_created', true);
+        for (const release of releases) {
+            if (!release) {
+                continue;
+            }
+            const path = release.path || '.';
+            if (path) {
+                pathsReleased.push(path);
+                // If the special root release is set (representing project root)
+                // and this is explicitly a manifest release, set the release_created boolean.
+                setPathOutput(path, 'release_created', true);
+            }
+            for (let [key, value] of Object.entries(release)) {
+                // Historically tagName was output as tag_name, keep this
+                // consistent to avoid breaking change:
+                if (key === 'tagName')
+                    key = 'tag_name';
+                if (key === 'uploadUrl')
+                    key = 'upload_url';
+                if (key === 'notes')
+                    key = 'body';
+                if (key === 'url')
+                    key = 'html_url';
+                setPathOutput(path, key, value);
+            }
+        }
+    }
+    // Paths of all releases that were created, so that they can be passed
+    // to matrix in next step:
+    core.setOutput('paths_released', JSON.stringify(pathsReleased));
+}
+function outputPRs(prs) {
+    prs = prs.filter(pr => pr !== undefined);
+    if (prs.length) {
+        core.setOutput('pr', prs[0]);
+        core.setOutput('prs', JSON.stringify(prs));
+    }
+}
+
+})();
+
+module.exports = __webpack_exports__;
 /******/ })()
 ;
