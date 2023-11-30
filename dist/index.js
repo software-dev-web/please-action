@@ -116257,6 +116257,7 @@ function getOptionalBooleanInput(name) {
 }
 function loadOrBuildManifest(github, inputs) {
     if (inputs.releaseType) {
+        core.debug('Building manifest from config');
         return release_please_1.Manifest.fromConfig(github, github.repository.defaultBranch, {
             releaseType: inputs.releaseType,
         }, {
@@ -116268,6 +116269,7 @@ function loadOrBuildManifest(github, inputs) {
             fork: inputs.fork,
         }
         : {};
+    core.debug('Loading manifest from config file');
     return release_please_1.Manifest.fromManifest(github, github.repository.defaultBranch, inputs.configFile, inputs.manifestFile, manifestOverrides);
 }
 async function main() {
@@ -116275,10 +116277,12 @@ async function main() {
     const github = await getGitHubInstance(inputs);
     if (!inputs.skipGitHubRelease) {
         const manifest = await loadOrBuildManifest(github, inputs);
+        core.debug('Creating pull requests');
         outputReleases(await manifest.createReleases());
     }
     if (!inputs.skipGitHubPullRequest) {
         const manifest = await loadOrBuildManifest(github, inputs);
+        core.debug('Creating pull requests');
         outputPRs(await manifest.createPullRequests());
     }
 }
@@ -116355,6 +116359,11 @@ function outputPRs(prs) {
         core.setOutput('pr', prs[0]);
         core.setOutput('prs', JSON.stringify(prs));
     }
+}
+if (require.main === require.cache[eval('__filename')]) {
+    main().catch(err => {
+        core.setFailed(`release-please failed: ${err.message}`);
+    });
 }
 
 })();
