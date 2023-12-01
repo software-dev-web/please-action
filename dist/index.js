@@ -116242,6 +116242,7 @@ function parseInputs() {
         skipGitHubRelease: getOptionalBooleanInput('skip-github-release'),
         skipGitHubPullRequest: getOptionalBooleanInput('skip-github-pull-request'),
         fork: getOptionalBooleanInput('fork'),
+        includeComponentInTag: getOptionalBooleanInput('include-component-in-tag'),
     };
     return inputs;
 }
@@ -116260,6 +116261,7 @@ function loadOrBuildManifest(github, inputs) {
         core.debug('Building manifest from config');
         return release_please_1.Manifest.fromConfig(github, github.repository.defaultBranch, {
             releaseType: inputs.releaseType,
+            includeComponentInTag: inputs.includeComponentInTag,
         }, {
             fork: inputs.fork,
         }, inputs.path);
