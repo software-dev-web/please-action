@@ -117492,7 +117492,7 @@ async function main() {
     const github = await getGitHubInstance(inputs);
     if (!inputs.skipGitHubRelease) {
         const manifest = await loadOrBuildManifest(github, inputs);
-        core.debug('Creating pull requests');
+        core.debug('Creating releases');
         outputReleases(await manifest.createReleases());
     }
     if (!inputs.skipGitHubPullRequest) {
