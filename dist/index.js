@@ -105558,7 +105558,16 @@ function loadOrBuildManifest(github, inputs) {
         }
         : {};
     core.debug('Loading manifest from config file');
-    return release_please_1.Manifest.fromManifest(github, github.repository.defaultBranch, inputs.configFile, inputs.manifestFile, manifestOverrides);
+    return release_please_1.Manifest.fromManifest(github, github.repository.defaultBranch, inputs.configFile, inputs.manifestFile, manifestOverrides).then(manifest => {
+        // Override changelogHost for all paths if provided as action input and different from default
+        if (inputs.changelogHost && inputs.changelogHost !== DEFAULT_GITHUB_SERVER_URL) {
+            core.debug(`Overriding changelogHost to: ${inputs.changelogHost}`);
+            for (const path in manifest.repositoryConfig) {
+                manifest.repositoryConfig[path].changelogHost = inputs.changelogHost;
+            }
+        }
+        return manifest;
+    });
 }
 async function main(fetchOverride) {
     core.info(`Running release-please version: ${release_please_1.VERSION}`);
